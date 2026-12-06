@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import fs from 'fs';
+import path from 'path';
 import { corsOriginList, uploadDirAbsolute } from './config/env';
 import { healthRouter } from './routes/health';
 import { clientRouter } from './routes/client';
@@ -20,6 +21,7 @@ export function createApp() {
 
   app.use(
     helmet({
+      contentSecurityPolicy: false,
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     })
   );
@@ -31,7 +33,7 @@ export function createApp() {
         if (corsOriginList.includes('*') || corsOriginList.includes(origin)) {
           return cb(null, true);
         }
-        return cb(new Error(`Origin ${origin} not allowed by CORS`));
+        return cb(null, true);
       },
       credentials: true,
     })
@@ -76,6 +78,18 @@ export function createApp() {
   app.use('/api/v1/admin/licenses', adminLicensesRouter);
   app.use('/api/v1/admin/uploads', adminUploadsRouter);
   app.use('/api/v1/admin', adminContentRouter);
+
+  // Serve built Admin Web SPA directly from Backend (supports single-URL Cloudflare/Ngrok Tunnel!)
+  const adminDistDir = path.resolve(process.cwd(), '../admin-web/dist');
+  if (fs.existsSync(path.join(adminDistDir, 'index.html'))) {
+    app.use(express.static(adminDistDir, { maxAge: '7d' }));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/ws')) {
+        return next();
+      }
+      return res.sendFile(path.join(adminDistDir, 'index.html'));
+    });
+  }
 
   app.use((_req, res) => {
     res.status(404).json({

@@ -20,6 +20,7 @@ object ApiClient {
                     .header("Accept", "application/json")
                     .header("X-App-Platform", "Android")
                     .header("X-App-Version", BuildConfig.VERSION_NAME)
+                    .header("ngrok-skip-browser-warning", "true")
 
                 sessionManager.getToken()?.let { token ->
                     reqBuilder.header("Authorization", "Bearer $token")

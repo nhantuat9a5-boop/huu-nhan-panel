@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Request, Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { signClientToken } from '../lib/jwt';
@@ -9,30 +9,45 @@ import { env } from '../config/env';
 
 export const clientRouter = Router();
 
-function toAbsoluteUrl(url: string | null | undefined): string | null {
+function getPublicBaseUrl(req?: Request): string {
+  if (env.PUBLIC_API_URL && env.PUBLIC_API_URL !== 'auto') {
+    return env.PUBLIC_API_URL.replace(/\/+$/, '');
+  }
+  if (req) {
+    const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'https';
+    const host = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() || req.get('host');
+    if (host) return `${proto}://${host}`;
+  }
+  return 'http://localhost:4000';
+}
+
+function toAbsoluteUrl(url: string | null | undefined, req?: Request): string | null {
   if (!url) return null;
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
-  const base = env.PUBLIC_API_URL.replace(/\/+$/, '');
+  const base = getPublicBaseUrl(req);
   return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
 }
 
-function serializeConfig(config: {
-  appName: string;
-  subtitle: string;
-  appVersionLabel: string;
-  logoUrl: string | null;
-  bannerUrl: string | null;
-  backgroundUrl: string | null;
-  panelBackgroundUrl: string | null;
-  primaryColor: string;
-  secondaryColor: string;
-  homeTitle: string;
-  homeSubtitle: string;
-  noticeText: string;
-  maintenanceMode: boolean;
-  maintenanceMessage: string | null;
-  updatedAt: Date;
-} | null) {
+function serializeConfig(
+  config: {
+    appName: string;
+    subtitle: string;
+    appVersionLabel: string;
+    logoUrl: string | null;
+    bannerUrl: string | null;
+    backgroundUrl: string | null;
+    panelBackgroundUrl: string | null;
+    primaryColor: string;
+    secondaryColor: string;
+    homeTitle: string;
+    homeSubtitle: string;
+    noticeText: string;
+    maintenanceMode: boolean;
+    maintenanceMessage: string | null;
+    updatedAt: Date;
+  } | null,
+  req?: Request
+) {
   if (!config) {
     return {
       appName: 'HỮU NHÂN PANEL',
@@ -54,25 +69,28 @@ function serializeConfig(config: {
   }
   return {
     ...config,
-    logoUrl: toAbsoluteUrl(config.logoUrl),
-    bannerUrl: toAbsoluteUrl(config.bannerUrl),
-    backgroundUrl: toAbsoluteUrl(config.backgroundUrl),
-    panelBackgroundUrl: toAbsoluteUrl(config.panelBackgroundUrl),
+    logoUrl: toAbsoluteUrl(config.logoUrl, req),
+    bannerUrl: toAbsoluteUrl(config.bannerUrl, req),
+    backgroundUrl: toAbsoluteUrl(config.backgroundUrl, req),
+    panelBackgroundUrl: toAbsoluteUrl(config.panelBackgroundUrl, req),
     updatedAt: config.updatedAt.toISOString(),
   };
 }
 
-function serializeAdminProfile(profile: {
-  name: string;
-  title: string;
-  bio: string;
-  avatarUrl: string | null;
-  coverUrl: string | null;
-  telegramUrl: string | null;
-  facebookUrl: string | null;
-  contactInfo: string | null;
-  customLinks: unknown;
-} | null) {
+function serializeAdminProfile(
+  profile: {
+    name: string;
+    title: string;
+    bio: string;
+    avatarUrl: string | null;
+    coverUrl: string | null;
+    telegramUrl: string | null;
+    facebookUrl: string | null;
+    contactInfo: string | null;
+    customLinks: unknown;
+  } | null,
+  req?: Request
+) {
   if (!profile) {
     return {
       name: 'HỮU NHÂN',
@@ -88,14 +106,14 @@ function serializeAdminProfile(profile: {
   }
   return {
     ...profile,
-    avatarUrl: toAbsoluteUrl(profile.avatarUrl),
-    coverUrl: toAbsoluteUrl(profile.coverUrl),
+    avatarUrl: toAbsoluteUrl(profile.avatarUrl, req),
+    coverUrl: toAbsoluteUrl(profile.coverUrl, req),
     customLinks: Array.isArray(profile.customLinks) ? profile.customLinks : [],
   };
 }
 
 // 1. GET /api/v1/client/bootstrap — Splash & Version selection config
-clientRouter.get('/bootstrap', async (_req, res, next) => {
+clientRouter.get('/bootstrap', async (req, res, next) => {
   try {
     const now = new Date();
     const [config, versions, adminProfile, announcements] = await Promise.all([
@@ -122,19 +140,19 @@ clientRouter.get('/bootstrap', async (_req, res, next) => {
       success: true,
       serverTime: now.toISOString(),
       serverEpochMs: now.getTime(),
-      config: serializeConfig(config),
+      config: serializeConfig(config, req),
       versions: versions.map((v) => ({
         id: v.id,
         code: v.code,
         name: v.name,
         packageName: v.packageName,
         description: v.description,
-        iconUrl: toAbsoluteUrl(v.iconUrl),
-        coverImageUrl: toAbsoluteUrl(v.coverImageUrl),
+        iconUrl: toAbsoluteUrl(v.iconUrl, req),
+        coverImageUrl: toAbsoluteUrl(v.coverImageUrl, req),
         accentColor: v.accentColor,
         sortOrder: v.sortOrder,
       })),
-      adminProfile: serializeAdminProfile(adminProfile),
+      adminProfile: serializeAdminProfile(adminProfile, req),
       announcements: announcements.map((a) => ({
         id: a.id,
         title: a.title,
@@ -521,7 +539,7 @@ clientRouter.get('/panel/sync', requireClient, async (req, res, next) => {
       success: true,
       serverTime: clock.serverTime,
       serverEpochMs: clock.serverEpochMs,
-      config: serializeConfig(config),
+      config: serializeConfig(config, req),
       license: {
         id: license.id,
         keyCode: license.keyCode,
@@ -546,7 +564,7 @@ clientRouter.get('/panel/sync', requireClient, async (req, res, next) => {
         category: f.category,
         actionType: f.actionType,
         actionConfig: f.actionConfig,
-        iconUrl: toAbsoluteUrl(f.iconUrl),
+        iconUrl: toAbsoluteUrl(f.iconUrl, req),
         defaultState: f.defaultState,
         sortOrder: f.sortOrder,
       })),
@@ -555,17 +573,17 @@ clientRouter.get('/panel/sync', requireClient, async (req, res, next) => {
         title: m.title,
         artist: m.artist,
         description: m.description,
-        audioUrl: toAbsoluteUrl(m.audioUrl),
-        coverUrl: toAbsoluteUrl(m.coverUrl),
+        audioUrl: toAbsoluteUrl(m.audioUrl, req),
+        coverUrl: toAbsoluteUrl(m.coverUrl, req),
         durationSeconds: m.durationSeconds,
         sortOrder: m.sortOrder,
       })),
-      adminProfile: serializeAdminProfile(adminProfile),
+      adminProfile: serializeAdminProfile(adminProfile, req),
       boxGroups: boxGroups.map((b) => ({
         id: b.id,
         name: b.name,
         description: b.description,
-        avatarUrl: toAbsoluteUrl(b.avatarUrl),
+        avatarUrl: toAbsoluteUrl(b.avatarUrl, req),
         joinUrl: b.joinUrl,
         versionName: b.version?.name ?? 'TẤT CẢ PHIÊN BẢN',
         versionCode: b.version?.code ?? 'ALL',

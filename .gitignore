@@ -52,3 +52,5 @@ Thumbs.db
 # Runtime Windows VPS generated files
 deployment/windows/caddy.exe
 deployment/windows/Caddyfile
+deployment/windows/cloudflared.exe
+deployment/windows/ngrok.exe
