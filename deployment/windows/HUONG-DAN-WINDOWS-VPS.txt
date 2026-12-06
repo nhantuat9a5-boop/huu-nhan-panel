@@ -1,0 +1,39 @@
+==========================================================================
+   HƯỚNG DẪN TRIỂN KHAI HỮU NHÂN PANEL TRÊN WINDOWS SERVER VPS (2019/2022)
+==========================================================================
+
+BƯỚC 1 — CÀI 2 PHẦN MỀM NỀN TRÊN WINDOWS VPS (CHỈ CÀI 1 LẦN)
+1. Node.js 20 LTS: https://nodejs.org (chọn bản LTS, bấm Next đến xong)
+2. PostgreSQL 16:  https://www.enterprisedb.com/downloads/postgres-postgresql-downloads
+   -> Ghi nhớ mật khẩu user "postgres" bạn đặt lúc cài.
+
+BƯỚC 2 — TRỎ TÊN MIỀN (HOẶC DÙNG DUCKDNS MIỄN PHÍ TRONG 1 PHÚT)
+Nếu chưa mua domain, vào https://www.duckdns.org -> đăng nhập -> tạo 2 tên miền miễn phí trỏ về IP Windows VPS của bạn:
+  - API Domain:   VD: api-huunhan.duckdns.org
+  - Admin Domain: VD: admin-huunhan.duckdns.org
+(Quan trọng: Mở port 80 và 443 trên firewall nhà cung cấp VPS nếu có.)
+
+BƯỚC 3 — CÀI ĐẶT TỰ ĐỘNG (1 CLICK)
+1. Giải nén thư mục huu-nhan-panel vào C:\huu-nhan-panel
+2. Vào thư mục C:\huu-nhan-panel\deployment\windows\
+3. Chuột phải vào file "1-CAI-DAT-WINDOWS.bat" -> Chọn "Run as administrator"
+4. Nhập 2 tên miền + mật khẩu PostgreSQL -> Script sẽ tự động:
+   - Tạo database huu_nhan_panel & khởi tạo đủ 13 bảng
+   - Build Backend API & Website Admin
+   - Tự tải Caddy HTTPS Reverse Proxy & mở Windows Firewall (port 80/443)
+   - Tạo tài khoản SUPER_ADMIN đầu tiên cho bạn
+
+BƯỚC 4 — KHỞI ĐỘNG HỆ THỐNG (1 CLICK)
+- Chuột phải "2-KHOI-DONG-WINDOWS.bat" -> "Run as administrator"
+- Caddy sẽ tự động xin chứng chỉ SSL HTTPS miễn phí trong vài giây!
+- Truy cập Website Admin từ điện thoại hoặc máy tính:
+  https://<ADMIN_DOMAIN>
+
+BƯỚC 5 — KẾT NỐI APP ANDROID (HuuNhanPanel.apk)
+- Trên GitHub repository huu-nhan-panel -> Settings -> Secrets -> Actions:
+  Thêm Secret: API_BASE_URL_PROD = https://<API_DOMAIN>
+- Vào tab Actions -> Run workflow -> Tải file HuuNhanPanel.apk!
+
+KHI CẦN CẬP NHẬT:
+- Chuột phải "4-CAP-NHAT-WINDOWS.bat" -> "Run as administrator"
+==========================================================================

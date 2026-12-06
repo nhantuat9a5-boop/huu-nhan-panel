@@ -48,3 +48,7 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Runtime Windows VPS generated files
+deployment/windows/caddy.exe
+deployment/windows/Caddyfile

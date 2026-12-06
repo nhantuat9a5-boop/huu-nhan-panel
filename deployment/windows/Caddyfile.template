@@ -1,7 +1,10 @@
-# HỮU NHÂN PANEL — Caddy Reverse Proxy (Automatic Let's Encrypt HTTPS on Windows VPS)
+# HỮU NHÂN PANEL — Caddy Reverse Proxy (Automatic Free Let's Encrypt HTTPS on Windows VPS)
 
 __API_DOMAIN__ {
     encode gzip zstd
+    request_body {
+        max_size 50MB
+    }
     reverse_proxy 127.0.0.1:4000
 }
 
