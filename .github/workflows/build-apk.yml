@@ -75,7 +75,7 @@ jobs:
       - name: Build Release APK
         working-directory: android-app
         env:
-          API_BASE_URL_PROD: ${{ github.event.inputs.api_base_url_prod || secrets.API_BASE_URL_PROD || 'https://api.domain.com' }}
+          API_BASE_URL_PROD: ${{ github.event.inputs.api_base_url_prod || secrets.API_BASE_URL_PROD || 'https://pastel-devourer-smokiness.ngrok-free.dev' }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
