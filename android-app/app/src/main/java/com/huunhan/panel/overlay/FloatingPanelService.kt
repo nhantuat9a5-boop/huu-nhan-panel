@@ -323,7 +323,7 @@ class FloatingPanelService : LifecycleService(), ViewModelStoreOwner, SavedState
             repeatMode = Player.REPEAT_MODE_ALL
             addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
-                    isPlaying = playing
+                    this@FloatingPanelService.isPlaying = playing
                 }
 
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
