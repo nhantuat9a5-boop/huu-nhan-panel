@@ -23,6 +23,32 @@ if (-not (Test-Path $BackendEnv)) {
     Write-Error "Chua thay file backend\.env! Hay chay 1-CAI-DAT-WINDOWS.bat truoc."
 }
 
+# Ask user choices FIRST (before pm2.cmd touches console stdin on Windows)
+Write-Host ""
+Write-Host "CHON LOAI TUNNEL HTTPS (KHONG CAN MO CONG VPS):" -ForegroundColor Cyan
+Write-Host "  [1] Cloudflare Quick Tunnel — CHAY NGAY sau 5 giay, KHONG can tai khoan (link doi khi restart VPS)" -ForegroundColor White
+Write-Host "  [2] Ngrok Free Static Domain — MIEN PHI 100%, LINK CO DINH VINH VIEN (khuyen dung cho App APK!)" -ForegroundColor Green
+Write-Host "  [3] Cloudflare Named Tunnel  — Dung Token Cloudflare Zero Trust (neu ban co domain rieng)" -ForegroundColor White
+Write-Host ""
+$Choice = (Read-Host "Nhap so 1, 2 hoac 3 [mac dinh 2]").Trim()
+if ([string]::IsNullOrWhiteSpace($Choice)) { $Choice = "2" }
+
+$NgrokToken = ""
+$NgrokDomain = ""
+$CfToken = ""
+
+if ($Choice -eq "2") {
+    Write-Host ""
+    Write-Host "Huong dan lay Token & Ten mien mien phi tai https://dashboard.ngrok.com :" -ForegroundColor DarkCyan
+    Write-Host "  1. Dang ky mien phi bang Google -> vao 'Your Authtoken' copy token." -ForegroundColor Gray
+    Write-Host "  2. Vao 'Domains' -> copy ten mien co dinh (VD: xxxx.ngrok-free.dev)." -ForegroundColor Gray
+    Write-Host ""
+    $NgrokToken  = (Read-Host "Dan Ngrok Authtoken").Trim()
+    $NgrokDomain = (Read-Host "Dan Ngrok Static Domain (khong gom https://)").Trim()
+} elseif ($Choice -eq "3") {
+    $CfToken = (Read-Host "Dan Cloudflare Tunnel Token").Trim()
+}
+
 # 1. Switch to Single-URL mode (Backend serves Admin Web + API + WS + Uploads on 127.0.0.1:4000)
 Write-Host "[1/3] Cau hinh che do 1-Link duy nhat (Web Admin + API chung 1 link HTTPS)..." -ForegroundColor Yellow
 
@@ -74,15 +100,8 @@ try {
     Write-Warning "Dang cho Backend khoi dong... Neu loi hay kiem tra: pm2 logs huu-nhan-panel-api"
 }
 
-# 2. Choose Tunnel Mode
-Write-Host ""
-Write-Host "[3/3] CHON LOAI TUNNEL HTTPS (KHONG CAN MO CONG VPS):" -ForegroundColor Cyan
-Write-Host "  [1] Cloudflare Quick Tunnel — CHAY NGAY sau 5 giay, KHONG can dang ky tai khoan (link doi khi restart VPS)" -ForegroundColor White
-Write-Host "  [2] Ngrok Free Static Domain — MIEN PHI 100%, LINK CO DINH VINH VIEN (khuyen dung cho App APK!)" -ForegroundColor Green
-Write-Host "  [3] Cloudflare Named Tunnel  — Dung Token Cloudflare Zero Trust (neu ban co domain rieng)" -ForegroundColor White
-Write-Host ""
-$Choice = (Read-Host "Nhap so 1, 2 hoac 3 [mac dinh 1]").Trim()
-if ([string]::IsNullOrWhiteSpace($Choice)) { $Choice = "1" }
+# 2. Start Chosen Tunnel Mode
+Write-Host "[3/3] Khoi chay Tunnel HTTPS (Che do $Choice)..." -ForegroundColor Cyan
 
 if ($Choice -eq "2") {
     # NGROK FREE STATIC DOMAIN
@@ -94,13 +113,6 @@ if ($Choice -eq "2") {
         Expand-Archive -Path $zipPath -DestinationPath $PSScriptRoot -Force
         Remove-Item -Force $zipPath
     }
-    Write-Host ""
-    Write-Host "Huong dan lay Token & Ten mien mien phi tai https://dashboard.ngrok.com :" -ForegroundColor DarkCyan
-    Write-Host "  1. Dang ky mien phi bang Google -> vao 'Your Authtoken' copy token." -ForegroundColor Gray
-    Write-Host "  2. Vao 'Domains' -> bam 'Create Domain' de nhan 1 link CO DINH mien phi (VD: abc-xyz.ngrok-free.app)." -ForegroundColor Gray
-    Write-Host ""
-    $NgrokToken  = (Read-Host "Dan Ngrok Authtoken").Trim()
-    $NgrokDomain = (Read-Host "Dan Ngrok Static Domain (khong gom https://)").Trim()
 
     & $NgrokExe config add-authtoken $NgrokToken
 
@@ -127,7 +139,6 @@ elseif ($Choice -eq "3") {
         Write-Host "Dang tai cloudflared Windows AMD64..." -ForegroundColor Yellow
         Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $CfExe -UseBasicParsing
     }
-    $CfToken = (Read-Host "Dan Cloudflare Tunnel Token").Trim()
     Write-Host "Dang cai cloudflared chay ngam Windows Service..." -ForegroundColor Yellow
     & $CfExe service install $CfToken
     Write-Host "[OK] Cloudflare Tunnel da cai thanh Windows Service (tu chay khi khoi dong VPS)!" -ForegroundColor Green
