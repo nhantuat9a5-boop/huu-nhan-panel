@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: huu-nhan-panel-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-huu_nhan_panel}
+      POSTGRES_USER: ${POSTGRES_USER:-huunhan_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_STRONG_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ../database/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-huunhan_user} -d ${POSTGRES_DB:-huu_nhan_panel}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: huu-nhan-panel-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      HOST: 0.0.0.0
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api.domain.com}
+      ADMIN_WEB_URL: ${ADMIN_WEB_URL:-https://admin.domain.com}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://admin.domain.com}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-huunhan_user}:${POSTGRES_PASSWORD:-CHANGE_ME_STRONG_PASSWORD}@postgres:5432/${POSTGRES_DB:-huu_nhan_panel}?schema=public
+      JWT_ADMIN_SECRET: ${JWT_ADMIN_SECRET:-CHANGE_THIS_ADMIN_JWT_SECRET_64_CHARS}
+      JWT_CLIENT_SECRET: ${JWT_CLIENT_SECRET:-CHANGE_THIS_CLIENT_JWT_SECRET_64_CHARS}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads_data:/app/uploads
+    ports:
+      - "127.0.0.1:4000:4000"
+
+  admin-web:
+    build:
+      context: ../admin-web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${PUBLIC_API_URL:-https://api.domain.com}
+        VITE_WS_URL: ${PUBLIC_WS_URL:-wss://api.domain.com/ws}
+    container_name: huu-nhan-panel-admin
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  pg_data:
+  uploads_data:

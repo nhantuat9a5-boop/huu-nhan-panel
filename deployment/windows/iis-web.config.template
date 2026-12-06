@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- HỮU NHÂN PANEL — IIS Reverse Proxy / SPA Routing template (requires IIS ARR + URL Rewrite) -->
+<configuration>
+  <system.webServer>
+    <security>
+      <requestFiltering>
+        <!-- Allow up to 50MB audio/image uploads -->
+        <requestLimits maxAllowedContentLength="52428800" />
+      </requestFiltering>
+    </security>
+    <rewrite>
+      <rules>
+        <!-- Proxy /api, /uploads, /ws to Node.js backend on 127.0.0.1:4000 -->
+        <rule name="ProxyBackendAPI" stopProcessing="true">
+          <match url="^(api|uploads|ws)(/.*)?$" />
+          <action type="Rewrite" url="http://127.0.0.1:4000/{R:0}" />
+        </rule>
+        <!-- SPA fallback for Admin Web React Router -->
+        <rule name="AdminSpaFallback" stopProcessing="true">
+          <match url=".*" />
+          <conditions logicalGrouping="MatchAll">
+            <add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" />
+            <add input="{REQUEST_FILENAME}" matchType="IsDirectory" negate="true" />
+          </conditions>
+          <action type="Rewrite" url="/index.html" />
+        </rule>
+      </rules>
+    </rewrite>
+  </system.webServer>
+</configuration>

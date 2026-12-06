@@ -1,0 +1,13 @@
+# HỮU NHÂN PANEL — Caddy Reverse Proxy (Automatic Let's Encrypt HTTPS on Windows VPS)
+
+__API_DOMAIN__ {
+    encode gzip zstd
+    reverse_proxy 127.0.0.1:4000
+}
+
+__ADMIN_DOMAIN__ {
+    encode gzip zstd
+    root * __ADMIN_DIST__
+    try_files {path} /index.html
+    file_server
+}

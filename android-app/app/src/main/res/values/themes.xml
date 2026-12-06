@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.HuuNhanPanel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#05050A</item>
+        <item name="android:statusBarColor">#05050A</item>
+        <item name="android:navigationBarColor">#05050A</item>
+    </style>
+</resources>

@@ -1,0 +1,330 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+
+  @@map("admin_role")
+}
+
+enum LicenseDurationType {
+  ONE_DAY
+  SEVEN_DAYS
+  THIRTY_DAYS
+  NINETY_DAYS
+  PERMANENT
+  CUSTOM
+
+  @@map("license_duration_type")
+}
+
+enum LicenseStatus {
+  UNUSED
+  ACTIVE
+  EXPIRED
+  LOCKED
+
+  @@map("license_status")
+}
+
+enum AnnouncementSeverity {
+  INFO
+  SUCCESS
+  WARNING
+  URGENT
+
+  @@map("announcement_severity")
+}
+
+enum AssetType {
+  IMAGE
+  ICON
+  AUDIO
+  BANNER
+  AVATAR
+  BACKGROUND
+
+  @@map("asset_type")
+}
+
+enum ActorType {
+  ADMIN
+  USER
+  SYSTEM
+
+  @@map("actor_type")
+}
+
+model Admin {
+  id           String    @id @default(uuid()) @db.Uuid
+  username     String    @unique @db.VarChar(64)
+  email        String    @unique @db.VarChar(160)
+  passwordHash String    @map("password_hash")
+  displayName  String    @map("display_name") @db.VarChar(120)
+  role         AdminRole @default(ADMIN)
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdLicenses  License[]       @relation("LicenseCreatedBy")
+  updatedConfigs   PanelConfig[]   @relation("ConfigUpdatedBy")
+  uploadedTracks   MusicTrack[]    @relation("TrackUploadedBy")
+  announcements    Announcement[]  @relation("AnnouncementCreatedBy")
+  uploadedAssets   UploadedAsset[] @relation("AssetUploadedBy")
+
+  @@map("admins")
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  deviceId       String   @unique @map("device_id") @db.VarChar(128)
+  deviceName     String?  @map("device_name") @db.VarChar(160)
+  deviceModel    String?  @map("device_model") @db.VarChar(160)
+  androidVersion String?  @map("android_version") @db.VarChar(64)
+  appVersion     String?  @map("app_version") @db.VarChar(64)
+  lastIp         String?  @map("last_ip") @db.VarChar(64)
+  isBanned       Boolean  @default(false) @map("is_banned")
+  banReason      String?  @map("ban_reason")
+  lastSeenAt     DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  activations LicenseActivation[]
+
+  @@map("users")
+}
+
+model AppVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  code          String   @unique @db.VarChar(32)
+  name          String   @db.VarChar(120)
+  packageName   String   @map("package_name") @db.VarChar(160)
+  description   String
+  iconUrl       String?  @map("icon_url")
+  coverImageUrl String?  @map("cover_image_url")
+  accentColor   String   @default("#8B5CF6") @map("accent_color") @db.VarChar(16)
+  isActive      Boolean  @default(true) @map("is_active")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  licenses    License[]
+  activations LicenseActivation[]
+  features    PanelFeature[]
+  boxGroups   BoxGroup[]
+
+  @@map("app_versions")
+}
+
+model License {
+  id               String              @id @default(uuid()) @db.Uuid
+  keyCode          String              @unique @map("key_code") @db.VarChar(128)
+  label            String?             @db.VarChar(160)
+  versionId        String?             @map("version_id") @db.Uuid
+  allVersions      Boolean             @default(false) @map("all_versions")
+  durationType     LicenseDurationType @default(THIRTY_DAYS) @map("duration_type")
+  durationHours    Int?                @map("duration_hours")
+  maxDevices       Int                 @default(1) @map("max_devices")
+  status           LicenseStatus       @default(UNUSED)
+  activatedAt      DateTime?           @map("activated_at") @db.Timestamptz(6)
+  expiresAt        DateTime?           @map("expires_at") @db.Timestamptz(6)
+  lockedReason     String?             @map("locked_reason")
+  notes            String?
+  createdByAdminId String?             @map("created_by_admin_id") @db.Uuid
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  version        AppVersion?         @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  createdByAdmin Admin?              @relation("LicenseCreatedBy", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+  activations    LicenseActivation[]
+
+  @@index([status])
+  @@index([versionId])
+  @@index([expiresAt])
+  @@map("licenses")
+}
+
+model LicenseActivation {
+  id             String   @id @default(uuid()) @db.Uuid
+  licenseId      String   @map("license_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  versionId      String   @map("version_id") @db.Uuid
+  deviceId       String   @map("device_id") @db.VarChar(128)
+  ipAddress      String?  @map("ip_address") @db.VarChar(64)
+  activatedAt    DateTime @default(now()) @map("activated_at") @db.Timestamptz(6)
+  lastVerifiedAt DateTime @default(now()) @map("last_verified_at") @db.Timestamptz(6)
+  isRevoked      Boolean  @default(false) @map("is_revoked")
+
+  license License    @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version AppVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@unique([licenseId, deviceId])
+  @@index([licenseId])
+  @@index([userId])
+  @@map("license_activations")
+}
+
+model PanelConfig {
+  id                 String   @id @default(uuid()) @db.Uuid
+  configKey          String   @unique @default("default") @map("config_key") @db.VarChar(64)
+  appName            String   @default("HỮU NHÂN PANEL") @map("app_name") @db.VarChar(120)
+  subtitle           String   @default("ADVANCED GAMING SYSTEM") @db.VarChar(160)
+  appVersionLabel    String   @default("v1.0.0") @map("app_version_label") @db.VarChar(32)
+  logoUrl            String?  @map("logo_url")
+  bannerUrl          String?  @map("banner_url")
+  backgroundUrl      String?  @map("background_url")
+  panelBackgroundUrl String?  @map("panel_background_url")
+  primaryColor       String   @default("#8B5CF6") @map("primary_color") @db.VarChar(16)
+  secondaryColor     String   @default("#3B82F6") @map("secondary_color") @db.VarChar(16)
+  homeTitle          String   @default("TRUNG TÂM ĐIỀU KHIỂN CAO CẤP") @map("home_title") @db.VarChar(160)
+  homeSubtitle       String   @default("Đồng bộ thời gian thực cùng máy chủ HỮU NHÂN PANEL") @map("home_subtitle")
+  noticeText         String   @default("Chào mừng bạn đến với HỮU NHÂN PANEL v1.0. Hệ thống hoạt động ổn định.") @map("notice_text")
+  maintenanceMode    Boolean  @default(false) @map("maintenance_mode")
+  maintenanceMessage String?  @map("maintenance_message")
+  updatedByAdminId   String?  @map("updated_by_admin_id") @db.Uuid
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  updatedByAdmin Admin? @relation("ConfigUpdatedBy", fields: [updatedByAdminId], references: [id], onDelete: SetNull)
+
+  @@map("panel_configs")
+}
+
+model PanelFeature {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(120)
+  description  String
+  category     String   @default("UTILITY") @db.VarChar(64)
+  actionType   String   @default("CUSTOM_TOGGLE") @map("action_type") @db.VarChar(64)
+  actionConfig Json     @default("{}") @map("action_config")
+  iconUrl      String?  @map("icon_url")
+  versionId    String?  @map("version_id") @db.Uuid
+  isEnabled    Boolean  @default(true) @map("is_enabled")
+  defaultState Boolean  @default(false) @map("default_state")
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  version AppVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([sortOrder])
+  @@map("panel_features")
+}
+
+model MusicTrack {
+  id                String   @id @default(uuid()) @db.Uuid
+  title             String   @db.VarChar(160)
+  artist            String   @db.VarChar(160)
+  description       String?
+  audioUrl          String   @map("audio_url")
+  coverUrl          String?  @map("cover_url")
+  durationSeconds   Int      @default(0) @map("duration_seconds")
+  fileSizeBytes     Int      @default(0) @map("file_size_bytes")
+  mimeType          String   @default("audio/mpeg") @map("mime_type") @db.VarChar(80)
+  isActive          Boolean  @default(true) @map("is_active")
+  sortOrder         Int      @default(0) @map("sort_order")
+  uploadedByAdminId String?  @map("uploaded_by_admin_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  uploadedByAdmin Admin? @relation("TrackUploadedBy", fields: [uploadedByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([sortOrder])
+  @@map("music_tracks")
+}
+
+model AdminProfile {
+  id          String   @id @default(uuid()) @db.Uuid
+  profileKey  String   @unique @default("main") @map("profile_key") @db.VarChar(64)
+  name        String   @default("HỮU NHÂN") @db.VarChar(120)
+  title       String   @default("Founder & Lead Developer") @db.VarChar(160)
+  bio         String   @default("Chuyên phát triển hệ thống điều khiển và giải pháp công nghệ cao cấp.")
+  avatarUrl   String?  @map("avatar_url")
+  coverUrl    String?  @map("cover_url")
+  telegramUrl String?  @map("telegram_url")
+  facebookUrl String?  @map("facebook_url")
+  contactInfo String?  @map("contact_info")
+  customLinks Json     @default("[]") @map("custom_links")
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("admin_profiles")
+}
+
+model BoxGroup {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String   @db.VarChar(160)
+  description      String
+  avatarUrl        String?  @map("avatar_url")
+  joinUrl          String   @map("join_url")
+  versionId        String?  @map("version_id") @db.Uuid
+  memberCountLabel String?  @map("member_count_label") @db.VarChar(64)
+  isActive         Boolean  @default(true) @map("is_active")
+  sortOrder        Int      @default(0) @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  version AppVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([sortOrder])
+  @@map("box_groups")
+}
+
+model Announcement {
+  id               String               @id @default(uuid()) @db.Uuid
+  title            String               @db.VarChar(200)
+  content          String
+  severity         AnnouncementSeverity @default(INFO)
+  isActive         Boolean              @default(true) @map("is_active")
+  isPinned         Boolean              @default(false) @map("is_pinned")
+  startsAt         DateTime?            @map("starts_at") @db.Timestamptz(6)
+  expiresAt        DateTime?            @map("expires_at") @db.Timestamptz(6)
+  createdByAdminId String?              @map("created_by_admin_id") @db.Uuid
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdByAdmin Admin? @relation("AnnouncementCreatedBy", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+
+  @@map("announcements")
+}
+
+model UploadedAsset {
+  id                String    @id @default(uuid()) @db.Uuid
+  originalName      String    @map("original_name") @db.VarChar(255)
+  storedName        String    @unique @map("stored_name") @db.VarChar(255)
+  mimeType          String    @map("mime_type") @db.VarChar(120)
+  sizeBytes         Int       @map("size_bytes")
+  assetType         AssetType @default(IMAGE) @map("asset_type")
+  storagePath       String    @map("storage_path")
+  publicUrl         String    @map("public_url")
+  uploadedByAdminId String?   @map("uploaded_by_admin_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  uploadedByAdmin Admin? @relation("AssetUploadedBy", fields: [uploadedByAdminId], references: [id], onDelete: SetNull)
+
+  @@map("uploaded_assets")
+}
+
+model ActivityLog {
+  id         String    @id @default(uuid()) @db.Uuid
+  actorType  ActorType @map("actor_type")
+  actorId    String?   @map("actor_id") @db.VarChar(128)
+  actorName  String?   @map("actor_name") @db.VarChar(160)
+  action     String    @db.VarChar(120)
+  entityType String?   @map("entity_type") @db.VarChar(64)
+  entityId   String?   @map("entity_id") @db.VarChar(128)
+  metadata   Json      @default("{}")
+  ipAddress  String?   @map("ip_address") @db.VarChar(64)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([action])
+  @@map("activity_logs")
+}
