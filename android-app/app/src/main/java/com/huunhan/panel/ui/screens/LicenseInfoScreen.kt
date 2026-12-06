@@ -272,7 +272,7 @@ fun LicenseInfoScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             NeonGradientButton(
-                text = "BẮT ĐẦU — KÍCH HOẠT FLOATING PANEL",
+                text = "BẮT ĐẦU — KHỞI ĐỘNG PANEL HỮU NHÂN",
                 onClick = onStartFloatingPanel,
                 height = 56.dp
             )

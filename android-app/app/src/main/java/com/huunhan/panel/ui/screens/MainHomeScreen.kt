@@ -386,7 +386,7 @@ private fun HomeTabContent(
                             Icon(Icons.Rounded.StopCircle, contentDescription = null, tint = Color.White)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "ĐÓNG FLOATING PANEL",
+                                text = "ĐÓNG PANEL HỮU NHÂN",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
@@ -394,7 +394,7 @@ private fun HomeTabContent(
                         }
                     } else {
                         NeonGradientButton(
-                            text = "KHỞI ĐỘNG FLOATING PANEL",
+                            text = "KHỞI ĐỘNG PANEL HỮU NHÂN",
                             onClick = onStartPanel,
                             height = 54.dp
                         )
